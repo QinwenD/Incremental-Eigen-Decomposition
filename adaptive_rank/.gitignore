@@ -1,0 +1,12 @@
+__pycache__/
+.ipynb_checkpoints/
+*.aux
+*.out
+*.log
+*.snm
+*.nav
+*.toc
+*.vrb
+*.synctex.gz
+data/new_runs.json.gz
+new_results/

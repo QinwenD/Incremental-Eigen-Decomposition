@@ -3,6 +3,10 @@
 
  Q. Deng, Y. Zhang, M. Li, S. Zhang and Z. Ding, "Efficient Eigen-Decomposition for Low-Rank Symmetric Matrices in Graph Signal Processing: An Incremental Approach," *IEEE Transactions on Signal Processing,* doi: 10.1109/TSP.2024.3438676.
 
+## Adaptive rank experiments
+
+The [adaptive rank extension](adaptive_rank/) includes the [three-slide presentation](adaptive_rank/ILRED_Beamer.pdf), [mathematical notes](adaptive_rank/ILRED_Math.pdf) and a reproducible Python benchmark. It studies a 2% reconstruction error tolerance as vertices arrive. The original MATLAB implementations remain unchanged.
+
 # Cite
 Please cite our paper if you use this code in your own work:
 ```
