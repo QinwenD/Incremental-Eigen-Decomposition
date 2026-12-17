@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm,top=21mm,bottom=22mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,lmodern,hyperref}
+\hypersetup{hidelinks,pdftitle={Adaptive rank in ILRED-FAST. Three lemmas and a worked example}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\newcommand{\topic}[1]{\par\medskip{\large\bfseries #1\par}\nopagebreak}
+\newcommand{\pagehead}[2]{{\small Numerical Linear Algebra \hfill ILRED-FAST \quad #1\par}
+  \vspace{3pt}{\LARGE\bfseries #2\par}\vspace{3pt}}
+\newcommand{\norm}[1]{\lVert #1\rVert_F}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\done}{\hfill\(\square\)}
+\raggedbottom
+\begin{document}
+
+\pagehead{1 of 3}{Adaptive rank for a single matrix}
+\textbf{What do we choose?} We set a relative error tolerance \(\tau\). The singular values
+then tell us how many components we need. For a graph with \(n\) vertices, the working
+rank \(k\) counts the eigenpairs we store. Keeping fewer pairs still represents all \(n\) vertices.
+
+\topic{Lemma 1. The smallest rank at a given tolerance}
+Let \(A\ne 0\) have singular values \(\sigma_1\ge\cdots\ge\sigma_p\ge0\), and let \(0<\tau<1\).
+The smallest rank that attains relative Frobenius error at most \(\tau\) is
+\[
+  \boxed{\displaystyle
+  k_\tau^*(A)=\min\left\{k\in\{0,\ldots,p\}:
+      \sum_{i>k}\sigma_i^2\le\tau^2\sum_{i=1}^{p}\sigma_i^2\right\}.}
+\]
+The truncated SVD \(A_k=\sum_{i=1}^k\sigma_i u_i v_i^\top\) attains this bound.
+
+\textit{Proof.} For any \(X\) of rank at most \(k\), let \(P\) be the orthogonal projector
+onto its column space. Since \(PX=X\), orthogonality gives
+\[
+ \norm{A-X}^2\ge\norm{(I-P)A}^2
+ =\norm A^2-\norm{PA}^2,\qquad
+ \norm{PA}^2=\sum_{i=1}^p\sigma_i^2\|Pu_i\|_2^2 .
+\]
+Each weight \(\|Pu_i\|_2^2\) lies in \([0,1]\), and their sum is at most \(\rank P\le k\).
+The sum is largest when the first \(k\) weights equal one. Thus every such \(X\) has
+squared error at least \(\sum_{i>k}\sigma_i^2\). The truncated SVD achieves equality.
+Dividing by \(\norm A^2=\sum_i\sigma_i^2\) gives the formula.\done
+
+\topic{How much spectral energy do we keep?}
+This is the Frobenius form of the Eckart--Young--Mirsky theorem. Equivalently,
+\[
+   \eta_k=\frac{\sum_{i\le k}\sigma_i^2}{\sum_i\sigma_i^2},\qquad
+   \frac{\norm{A-A_k}}{\norm A}=\sqrt{1-\eta_k}.
+\]
+A \(2\%\) error tolerance requires \(\eta_k\ge 1-0.02^2=0.9996\), or
+\textbf{99.96\% of the energy}. Keeping \(98\%\) would allow about \(14.14\%\) error.
+
+\textbf{Example.} Let \(A=\diag(4,-3,0.1)\). The singular values are \(4,3,0.1\), and
+\(\tau\norm A=0.02\sqrt{25.01}\approx0.10002\). Rank one leaves an error of
+\(\sqrt{9.01}\). Rank two leaves \(0.1\), so \(k^*_{0.02}(A)=2\).
+
+\topic{Why the code uses \texttt{eigh}}
+For a real symmetric matrix \(A=Q\diag(\lambda_i)Q^\top\), the singular values are
+\(|\lambda_i|\). Sort by magnitude and keep the original signs in
+\(A_k=\sum_{i\le k}\lambda_i q_iq_i^\top\). In the example we retain \(-3\).
+A second SVD would give the same tail.
+
+\textbf{Remember.} The optimal rank depends on the matrix, the norm and the tolerance.
+At the first step we know the entire matrix. Later we usually have only its approximation.
+
+\clearpage
+\pagehead{2 of 3}{One new vertex and one small eigenproblem}
+Each new vertex adds a row and a column. Assume the old entries stay unchanged.
+Write \(A_t\) for the true matrix and \(X_{t-1}=Q\Lambda Q^\top\) for the previous approximation,
+where \(Q^\top Q=I_r\) and \(r=r_{t-1}\). The algorithm constructs the model \(M_t\) implicitly.
+\[
+ A_t=\begin{pmatrix}A_{t-1}&a\\a^\top&d\end{pmatrix},\qquad
+ M_t=\begin{pmatrix}X_{t-1}&\widehat a\\\widehat a^\top&d\end{pmatrix}.
+\]
+Here \(a\) is the new column above the diagonal, and \(d\) is the new diagonal entry.
+We normally set \(\widehat a=a\). The formulas below also allow a small discarded residual.
+
+\topic{Lemma 2. At most two additional directions suffice}
+The nonzero eigenvalues of \(M_t\) come from a symmetric matrix \(Y_t\) of order at most
+\(r+2\). Its \(k\) leading eigenpairs in order of magnitude give a best rank-\(k\)
+approximation to \(M_t\) in the Frobenius norm.
+
+\textit{Proof.} Project the incoming column onto the old basis and find the part it misses.
+\[
+  g=Q^\top a,\qquad e=a-Qg,\qquad p=\|e\|_2 .
+\]
+If \(p>0\), put \(u=e/p\). Then \(Q^\top u=0\) and \(a=Qg+pu\). For the exact column set
+\[
+  V=\begin{pmatrix}Q&u&0\\0&0&1\end{pmatrix},\quad
+  Y_t=\begin{pmatrix}\Lambda&0&g\\0&0&p\\g^\top&p&d\end{pmatrix},
+  \qquad M_t=VY_tV^\top .
+\]
+Block multiplication verifies the identity. If \(p=0\), drop the middle column of \(V\)
+and the matching row and column of \(Y_t\). The same smaller construction applies when
+we deliberately use \(\widehat a=Qg\). In both constructions \(V^\top V=I\).
+Extending \(V\) to an orthogonal matrix gives \(M_t\) the same spectrum as
+\(\diag(Y_t,0)\). Apply Lemma 1 to obtain the best truncation of the model.\done
+
+\topic{What we actually compute}
+Let \(Y_t=U\diag(\theta_i)U^\top\), with \(|\theta_1|\ge\cdots\ge|\theta_m|\).
+Write \(U_k\) for its first \(k\) eigenvectors. The candidate factors and their local error are
+\[
+ Q_t(k)=VU_k,\quad \Lambda_t(k)=\diag(\theta_1,\ldots,\theta_k),\quad
+ T_t(k)=\norm{M_t-Q_t(k)\Lambda_t(k)Q_t(k)^\top}
+       =\sqrt{\sum_{i>k}\theta_i^2}.
+\]
+Set \(T_t(m)^2=0\) and use \(T_t(k-1)^2=T_t(k)^2+\theta_k^2\) in reverse order.
+All candidate errors cost \(O(m)\) after the \(O(m^3)\) dense eigensolve.
+The projection costs \(O(n_t r)\). An explicit basis rebuild can cost \(O(n_t r^2)\).
+The FAST implementation stores the basis in factors to avoid some rebuilds.
+
+\textbf{Example.} With 180 vertices and 54 retained pairs, the new matrix is \(181\times181\).
+The reduced problem has order at most 56. The two extra directions come from the column
+residual and the new vertex coordinate.
+
+\textbf{Remember.} The tail measures the error against \(M_t\). Previous compression
+already changed the upper-left block, so we still need to account for that error.
+
+\clearpage
+\pagehead{3 of 3}{How the 2\% bound survives repeated updates}
+Let \(E_t=\norm{A_t-X_t}\) be the true absolute error and \(B_t\) its upper bound.
+Initialize \(X_0\) by Lemma 1 and take \(B_0=E_0\). Store \(F_0=\norm{A_0}^2\).
+At each step define \(\delta_t=\|a-\widehat a\|_2\). It is zero for an exact new column.
+
+\topic{Lemma 3. A cumulative bound on the reconstruction error}
+Suppose \(E_{t-1}\le B_{t-1}\) and \(F_{t-1}=\norm{A_{t-1}}^2\). Compute
+\[
+ F_t=F_{t-1}+2\|a\|_2^2+d^2,\qquad
+ C_t=\sqrt{B_{t-1}^2+2\delta_t^2}.
+\]
+Choose the smallest \(k\in\{0,\ldots,m\}\) that passes the following test, then store
+the corresponding factors from Lemma 2.
+\[
+ \boxed{\displaystyle r_t=\min\{k:C_t+T_t(k)\le\tau\sqrt{F_t}\},\qquad
+        B_t=C_t+T_t(r_t).}
+\]
+Whenever the test is feasible, \(E_t\le B_t\le\tau\norm{A_t}\) in exact arithmetic.
+
+\textit{Proof.} The squared Frobenius norm adds over disjoint blocks. Counting the new
+column and its transpose gives \(F_t=\norm{A_t}^2\) and
+\[
+ \norm{A_t-M_t}^2=E_{t-1}^2+2\delta_t^2\le C_t^2 .
+\]
+The triangle inequality and Lemma 2 yield
+\[
+ E_t\le\norm{A_t-M_t}+\norm{M_t-X_t}
+ \le C_t+T_t(r_t)=B_t\le \tau\sqrt{F_t}.
+\]
+Induction proves the bound at every feasible update.\done
+
+\textbf{Feasibility.} With \(\widehat a=a\), the test reduces to
+\(T_t(k)\le\tau\norm{A_t}-B_{t-1}\). The right side is nonnegative because
+\(F_t\ge F_{t-1}\). Keeping all \(m\) pairs gives \(T_t(m)=0\).
+If dropping a residual prevents certification, include it and retry. A hard rank cap
+can make the requested tolerance impossible to certify.
+
+\topic{Why a fresh 2\% allowance at every step fails}
+Start with \(A_0=\diag(100,1.9)\) and \(X_0=\diag(100,0)\). Add a vertex with
+\(a=0\), \(d=1.9\). The model is \(M_1=\diag(100,0,1.9)\). Discarding \(1.9\) again
+passes the local test, yet the true relative error becomes
+\[
+ \frac{\sqrt{1.9^2+1.9^2}}{\sqrt{100^2+2(1.9)^2}}\approx2.69\%.
+\]
+Our rule has only \(0.02\norm{A_1}-1.9\approx0.101\) left for truncation.
+It keeps the new direction, so the true error stays near \(1.90\%\).
+
+\textbf{What to say in the presentation.} We minimize rank under a sufficient error
+test. The bound can be conservative. It controls error at every insertion, while a fixed
+tolerance alone does not imply convergence to zero as the graph grows.
+
+{\footnotesize \href{https://doi.org/10.1109/TSP.2024.3438676}{Q. Deng et al., IEEE Transactions on Signal Processing (2024), Sections III and V.}
+We use their reduced eigenproblem with a cumulative Frobenius error test.}
+\end{document}

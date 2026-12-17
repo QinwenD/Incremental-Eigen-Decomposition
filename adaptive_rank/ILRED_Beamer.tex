@@ -1,0 +1,87 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+\setbeamertemplate{navigation symbols}{}
+\title{Adaptive rank selection for ILRED-FAST}
+\author{}
+\date{}
+
+\begin{document}
+\begin{frame}{When does adaptive rank speed up ILRED-FAST?}
+Each new vertex adds a row and a column. The working rank \(r_t\) counts the
+eigenpairs we keep for the next update.
+\[
+ A_t=\begin{pmatrix}A_{t-1}&a_t\\a_t^\top&d_t\end{pmatrix}
+ \approx X_t=Q_t\Lambda_tQ_t^\top,\qquad Q_t\in\mathbb R^{n_t\times r_t}.
+\]
+\textbf{Gaussian kernel (RBF).} Can we use fewer than 100 pairs while
+keeping the relative Frobenius error below \(2\%\)?
+
+\medskip
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Mean rank & 20 updates & Final error\\
+\midrule
+Fixed rank 100 & 100 & 35.0 ms & 0.007\%\\
+Adaptive rank & 46 & 15.2 ms & 1.76\%\\
+\bottomrule
+\end{tabular}
+\par\medskip
+\raggedright
+\textbf{Updates ran \(\boldsymbol{2.30\times}\) faster.} The error stayed below \(2\%\) at every step.
+
+\medskip
+{\footnotesize \href{https://doi.org/10.1109/TSP.2024.3438676}{Deng et al.\ (2024)} return 100 pairs in their graph tests. Our baseline keeps 100 at every step.}
+\note{The number of vertices grows independently of the working rank. The source algorithm allows its internal rank to grow. Our strict rank-100 baseline isolates the cost of retaining a fixed number of pairs. For RBF, including initialization gives a speedup of 2.06 times.}
+\end{frame}
+
+\begin{frame}{How we choose the rank at a 2\% tolerance}
+Append the new row and column to \(X_{t-1}\) to form \(M_t\). A small eigenproblem
+of order at most \(r_{t-1}+2\) gives its singular values \(\sigma_i=|\theta_i|\), largest first.
+
+\medskip
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\small
+\textbf{Local rule.} By Eckart--Young, the best rank-\(k\) error for \(M_t\) is
+\[
+  T_t(k)=\sqrt{\sum_{i>k}\sigma_i^2}.
+\]
+We allow \(T_t(k)\le 0.02\,\|M_t\|_F\).
+
+\medskip
+\textbf{Cumulative rule.} Include the prior error bound \(B_{t-1}\). Choose the smallest \(k\) with
+\[
+  B_{t-1}+T_t(k)\le 0.02\,\|A_t\|_F .
+\]
+\end{column}
+\begin{column}{.485\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/digits.pdf}
+\end{column}
+\end{columns}
+\smallskip
+\textbf{The cumulative rule met the target on all 400 updates.} Peak error was 1.983\%.
+
+\smallskip
+{\footnotesize The formula assumes an exact new column. The plot shows median errors over five Digits runs.}
+\note{A fresh SVD needs 99.96 percent of the squared singular values for 2 percent relative error. Repeating that local test can lose information. With an exact incoming column, we subtract the previous absolute bound from the new allowance. If we drop a column residual, Lemma 3 in the notes gives the adjusted formula.}
+\end{frame}
+
+\begin{frame}{Adaptive rank sped up three of four tests}
+\small
+Each bar shows the speedup \(t_{100}/t_{\rm adaptive}\) for 20 vertex insertions.
+The largest gain came on RBF, where the mean rank fell from 100 to 46.
+
+\medskip
+\includegraphics[width=\linewidth]{figures/comparison.pdf}
+
+\medskip
+\textbf{Deng matrices needed more than 100 pairs.} The error fell from 12.61\% to 1.72\%, but the updates took \(\boldsymbol{3.20\times}\) as long.
+
+\medskip
+{\footnotesize Five runs, \(n=180\) to \(200\). Median times exclude initialization. Errors are final medians.\\
+A fixed rank tuned separately for each test ran faster in all four cases, excluding tuning time.}
+\note{Mean adaptive rank covers all 100 insertions per family. RBF uses synthetic clusters and Digits uses handwritten digits. Exp has exponentially decaying eigenvalues. Deng follows Section V-A of the paper at a smaller scale. The full eigensolve with truncation on Deng took 98.2 ms, so the incremental method can lose its time advantage near full rank.}
+\end{frame}
+\end{document}
